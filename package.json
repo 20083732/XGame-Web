@@ -1,0 +1,17 @@
+{
+  "name": "xgame-web",
+  "version": "1.2.0",
+  "private": true,
+  "scripts": {
+    "build": "node build.cjs",
+    "check:build": "node build.cjs --check",
+    "test:js": "node --test tests/js/*.test.cjs",
+    "test:python": "node tools/python.cjs",
+    "test": "npm run check:build && npm run test:js && npm run test:python",
+    "audit:files": "python3 -B tools/distribute.py audit",
+    "package": "python3 -B tools/distribute.py package"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}
