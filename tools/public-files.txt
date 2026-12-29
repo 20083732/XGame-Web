@@ -2,8 +2,8 @@
 .github/workflows/ci.yml
 .gitignore
 CD-DA/README.txt
-README.en.md
 README.md
+Readme_ZH.md
 Start.bat
 build.cjs
 data/README.txt

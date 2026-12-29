@@ -15,6 +15,6 @@ else
   runtime=python
 fi
 if ! "$runtime" start.py --mode "$mode" "$@"; then
-  echo "启动未完成。请核对上方信息和 README.md。若已有服务正在运行，请直接打开 http://127.0.0.1:19898/"
+  echo "启动未完成。请核对上方信息和 Readme_ZH.md。若已有服务正在运行，请直接打开 http://127.0.0.1:19898/"
   read -r -p "按回车键退出 "
 fi
