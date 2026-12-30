@@ -1,9 +1,8 @@
-const fs = require('node:fs');
-const path = require('node:path');
-const bundle = fs.readFileSync(path.resolve(__dirname, '../../web/game.js'), 'utf8');
+import {bundle} from '../../tools/player.ts';
+export {bundle};
 
-// Load a fresh copy of the shipped logic for every test. Disable only auto-boot.
-function load() {
+// Isolate the compiled TypeScript and suppress only the browser auto-boot.
+export function load() {
   const boot = bundle.lastIndexOf("if (typeof document !== 'undefined')");
   if (boot < 0 || !bundle.slice(boot).includes('void boot()')) throw Error('Unexpected boot guard');
   const clock = {ms: 0, now() { return this.ms; }};
@@ -16,18 +15,19 @@ function load() {
     removeAttribute() {}
     load() {}
   }
-  const memory = new Map();
+  const memory = new Map<string, string>();
   const localStorage = {
     get length() {return memory.size;},
-    key(i) {return Array.from(memory.keys())[i];},
-    setItem(k, v) {memory.set(k,v);},
-    getItem(k) {return memory.get(k) ?? null;}
+    key(i: number) {return Array.from(memory.keys())[i];},
+    setItem(k: string, v: string) {memory.set(k,v);},
+    getItem(k: string) {return memory.get(k) ?? null;}
   };
   function element() {
     return {getContext() {
       return {canvas: this, fillRect(){},
-        createImageData(w,h) {return {data:new Uint8ClampedArray(w*h*4)};},
-        putImageData(image) {this.data = image.data;}
+        createImageData(w: number,h: number) {return {data:new Uint8ClampedArray(w*h*4)};},
+        data: new Uint8ClampedArray(0),
+        putImageData(image: {data: Uint8ClampedArray<ArrayBuffer>}) {this.data = image.data;}
       };
     }};
   }
@@ -49,8 +49,9 @@ function load() {
 
 // Assemble a small scenario from labelled instructions and ASCII literals.
 // '@name' references a command, '$name' points into the string table.
-function scenario(api, program, strings = {}) {
-  const labels = new Map();
+type Instruction = [string, number, ...(string | number)[]];
+export function scenario(api: ReturnType<typeof load>, program: Instruction[], strings: Record<string,string> = {}) {
+  const labels = new Map<string,number>();
   let size = 4;
   for (const [name, , ...args] of program) {
     labels.set('@'+name, size);
@@ -63,7 +64,7 @@ function scenario(api, program, strings = {}) {
   }
   const data = Buffer.alloc(size);
   for (const [name,op,...args] of program) {
-    const offset = labels.get('@'+name);
+    const offset = labels.get('@'+name)!;
     data.writeUInt16LE(op,offset);
     data.writeUInt16LE(args.length*4,offset+2);
     args.forEach((arg,i) => {
@@ -73,8 +74,6 @@ function scenario(api, program, strings = {}) {
     });
   }
   for (const [name,text] of Object.entries(strings))
-    data.write(text, labels.get('$'+name), 'ascii');
+    data.write(text, labels.get('$'+name)!, 'ascii');
   return new api.Scenario('lab', data);
 }
-
-module.exports = {bundle, load, scenario};

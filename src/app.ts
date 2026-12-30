@@ -586,7 +586,7 @@ function settings(audioOnly:boolean) {
     }
     rate.onchange=()=>{prefs.step=1000/Number(rate.value);save()};
     add('p','单击、空格或回车继续。右键或 Esc 返回上级菜单。全屏时移到画面下缘可使用工具栏。');
-    add('p',(sound.info.mode==='ts'?'TypeScript':'JavaScript')+'　·　Python '+sound.info.python+'　·　XGame Web');
+    add('p','TypeScript　·　Python '+sound.info.python+'　·　XGame Web');
   }
 }
 function bindUI(){

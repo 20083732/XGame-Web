@@ -17,8 +17,7 @@ LIST = ROOT / 'tools/public-files.txt'
 DIST = ROOT / 'dist'
 PREFIX = 'XGame-Web-GitHub/'
 PRIVATE = {'data', 'saves', 'CD-DA'}
-EXTENSIONS = {'.ts', '.js', '.cjs', '.py', '.md', '.txt', '.html', '.css', '.svg',
-              '.command', '.bat', '.yml'}
+EXTENSIONS = {'.ts', '.py', '.md', '.txt', '.html', '.css', '.svg', '.yml'}
 LOCAL_PATH = re.compile(r'(?:/(?:Users|home)/[^/\s]+/|[a-z]:[\\/]Users[\\/]|file:/{2})', re.I)
 TOKEN = re.compile(r'(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)')
 
@@ -39,7 +38,7 @@ def manifest():
             require(parts[1:] == ['README.txt'], 'Runtime data is private')
         suffix = Path(name).suffix
         require(suffix in EXTENSIONS or name in (
-            '.dockerignore', '.gitattributes', '.gitignore', 'Dockerfile', 'package.json', 'package-lock.json'
+            '.dockerignore', '.gitattributes', '.gitignore', 'Dockerfile', 'tsconfig.json', 'package.json', 'package-lock.json'
         ), 'Unexpected file type in public list')
     return names
 
@@ -54,8 +53,7 @@ def audit_index(names):
             (len(index-set(names)), len(set(names)-index)))
     for entry in git('ls-files', '--stage', '-z').split(b'\0')[:-1]:
         mode, path = entry.split(b'\t', 1)
-        expected = b'100755' if path.decode('utf-8') == '启动.command' else b'100644'
-        require(mode.split()[0] == expected, 'Unexpected file mode or symlink in Git index')
+        require(mode.split()[0] == b'100644', 'Unexpected file mode or symlink in Git index')
     require(subprocess.call(['git','diff','--quiet','--'],cwd=ROOT) == 0,
             'Unstaged changes detected. Review and stage the intended public files first.')
 
@@ -71,8 +69,6 @@ def sources(names):
         require('\0' not in text and not LOCAL_PATH.search(text) and not TOKEN.search(text),
                 'Unexpected binary data, local path or credential in '+name)
         data = data.replace(b'\r\n',b'\n')
-        if name.endswith('.bat'):
-            data = data.replace(b'\n',b'\r\n')
         result[name] = data
     return result
 
@@ -84,7 +80,7 @@ def archive(files):
         for name, data in files.items():
             entry = zipfile.ZipInfo(PREFIX+name, (2000,1,1,0,0,0))
             entry.create_system = 3
-            entry.external_attr = (0o100755 if name == '启动.command' else 0o100644) << 16
+            entry.external_attr = 0o100644 << 16
             package.writestr(entry, data)
     return out.getvalue()
 
@@ -101,13 +97,15 @@ def verify(blob, files):
         npm = shutil.which('npm')
         require(npm, 'Install npm to verify the extracted package')
         env = dict(os.environ, PYTHON=sys.executable)
-        env.pop('XGAME_TYPESCRIPT', None)
         for args in [['ci','--ignore-scripts','--no-audit','--no-fund'], ['test']]:
             subprocess.run([npm]+args, cwd=release, env=env, check=True)
-        # Exercise both live and prebuilt paths through the actual launcher.
-        subprocess.run([sys.executable, '-B', '-c',
-                        "import start,sys; sys.exit(start.js('js') != start.js('ts'))"],
-                       cwd=release, env=dict(env,XGAME_NODE=shutil.which('node')), check=True)
+        # Exercise the packaged entry point without any player data.
+        invalid = Path(temp)/'invalid.cab'
+        invalid.write_bytes(b'Invalid archive')
+        launch = subprocess.run([npm, 'start', '--', '--check', '--cab', str(invalid)],
+                                cwd=release, env=env, capture_output=True, timeout=60)
+        require(launch.returncode != 0 and b'Unsupported XGame Disc 1 size' in launch.stderr,
+                'Packaged launcher did not reach the disc validation step')
         require(all([f.name for f in (release/name).iterdir()] == ['README.txt']
                     for name in PRIVATE), 'Tests wrote into a runtime directory')
 

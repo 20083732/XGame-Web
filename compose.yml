@@ -1,8 +1,6 @@
 services:
   xgame:
-    build:
-      context: .
-      target: ${XGAME_MODE:-js}
+    build: .
     user: "${XGAME_USER:-1000:1000}"
     init: true
     read_only: true

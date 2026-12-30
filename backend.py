@@ -1,9 +1,9 @@
 # coding: utf-8
-"""Local-only XGame Web launcher. Compatible with CPython 2.7 and 3.9."""
+"""XGame Web HTTP backend for the TypeScript launcher. Compatible with CPython 2.7 and 3.9."""
 from __future__ import print_function, unicode_literals
 import sys
 sys.dont_write_bytecode = True
-import argparse, json, os, re, subprocess, threading, webbrowser, socket, errno
+import argparse, json, os, re, threading, webbrowser, socket, errno
 from io import open
 try:
     from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -46,21 +46,6 @@ def local_cue():
 def read(name):
     with open(os.path.join(ROOT,name),'rb') as f:
         return f.read()
-
-def js(mode):
-    if mode == 'js':
-        return read('web/game.js')
-    node = os.environ.get('XGAME_NODE','node')
-    if sys.platform == 'darwin' and node == 'node':
-        for candidate in ('/opt/homebrew/bin/node','/usr/local/bin/node',
-                          '/Applications/ChatGPT.app/Contents/Resources/node'):
-            if os.path.isfile(candidate):
-                node = candidate
-                break
-    try:
-        return subprocess.check_output([node,'build.cjs','--stdout'],cwd=ROOT)
-    except (OSError,subprocess.CalledProcessError):
-        raise ValueError('TypeScript build failed. Check Node.js and TypeScript or use --mode js.')
 
 def interval(spec, size):
     if not spec:
@@ -145,9 +130,6 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(b'Loopback only','text/plain',403)
         path = self.path.split('?')[0]
         if path in server.static:
-            if server.mode=='js' and path in ('/','/game.js','/style.css'):
-                source = 'web/index.html' if path=='/' else 'web'+path
-                return self.reply(read(source),server.static[path][1])
             return self.reply(*server.static[path])
         if path=='/api/saves':
             return self.reply(json.dumps(sorted(native_files(server.cab.save_names))).encode('ascii'),'application/json')
@@ -162,7 +144,7 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/disc':
             tracks,unclear = disc.scan(server.folder,server.cue)
             server.tracks = tracks
-            data = dict(mode=server.mode, tracks={str(n):[t.ext for t in group] for n,group in tracks.items()},
+            data = dict(tracks={str(n):[t.ext for t in group] for n,group in tracks.items()},
                         unnumbered=unclear, python=sys.version.split()[0], saveNames=server.cab.save_names)
             return self.reply(json.dumps(data,ensure_ascii=True).encode('ascii'),'application/json')
         m = re.match(r'^/cd/(\d{1,2})/(\d{1,3})$',path)
@@ -177,15 +159,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(server.cab.read(name))
         self.reply(b'Not found','text/plain',404)
 
-def make_server(port, cabinet, folder, cue, mode, container=False):
-    static = {'/':(read('web/index.html'),'text/html; charset=utf-8'),
+def static_files(player):
+    return {'/':(read('web/index.html'),'text/html; charset=utf-8'),
               '/style.css':(read('web/style.css'),'text/css; charset=utf-8'),
               '/xgame.svg':(read('web/xgame.svg'),'image/svg+xml'),
-              '/game.js':(js(mode),'application/javascript; charset=utf-8')}
+              '/player':(player,'application/javascript; charset=utf-8')}
+
+def make_server(port, cabinet, folder, cue, player, container=False):
     # Docker forwards to the container interface. Compose publishes only on host loopback.
     server = Server(('0.0.0.0' if container else '127.0.0.1',port),Handler)
-    server.cab,server.folder,server.cue,server.mode = cabinet,folder,cue,mode
-    server.static = static
+    server.cab,server.folder,server.cue = cabinet,folder,cue
+    server.static = static_files(player)
     server.tracks,unused = disc.scan(folder,cue)
     return server
 
@@ -201,9 +185,8 @@ def disc_source(folder, container=False):
         return images[0]
     return disc.import_disc(images[0], os.path.join(folder,'DATA1.CAB'))
 
-def main():
+def main(player):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--mode',choices=['js','ts'],default='js',help='prebuilt JavaScript or live TypeScript build')
     parser.add_argument('--disc',type=disc.pathstr,help='Disc 1 ISO, directory or CAB to copy once')
     parser.add_argument('--cab',type=disc.pathstr,help='use this CAB in place')
     parser.add_argument('--cue',type=disc.pathstr,help='optional Disc 2 single-BIN CUE')
@@ -212,7 +195,7 @@ def main():
     parser.add_argument('--container',action='store_true',
                         help='read mounted data in place, listen on container interfaces and skip browser launch')
     parser.add_argument('--no-browser',action='store_true')
-    parser.add_argument('--check',action='store_true',help='verify resources and selected build, then exit')
+    parser.add_argument('--check',action='store_true',help='verify resources and TypeScript build, then exit')
     args = parser.parse_args()
     if args.disc and args.cab:
         parser.error('Choose --disc or --cab')
@@ -230,11 +213,11 @@ def main():
     if not args.cue:
         args.cue = local_cue()
     if args.check:
-        print('CAB OK. Readable entries:',len(cabinet.items),'| Build bytes:',len(js(args.mode)))
+        print('CAB OK. Readable entries:',len(cabinet.items),'| Build bytes:',len(player))
         print('CD-DA:',sorted(disc.scan(args.audio,args.cue)[0]))
         return
-    server = make_server(args.port, cabinet,args.audio,args.cue,args.mode,args.container)
-    print('XGame Web',args.mode.upper(),'| Python',sys.version.split()[0],'| CD-DA',len(server.tracks))
+    server = make_server(args.port, cabinet,args.audio,args.cue,player,args.container)
+    print('XGame Web TypeScript','| Python',sys.version.split()[0],'| CD-DA',len(server.tracks))
     if args.container:
         print('Ready on container port',server.server_address[1],'| Use the published loopback port.')
     else:
@@ -252,6 +235,15 @@ def main():
 
 if __name__ == '__main__':
     try:
-        main()
+        # The TypeScript launcher supplies a fresh build over a pipe.
+        if sys.stdin.isatty():
+            sys.exit('Start XGame Web with npm start or Docker Compose.')
+        if sys.platform == 'win32' and sys.version_info[0] == 2:
+            import msvcrt
+            msvcrt.setmode(sys.stdin.fileno(), os.O_BINARY)
+        player = getattr(sys.stdin, 'buffer', sys.stdin).read()
+        if not player:
+            sys.exit('Missing TypeScript build. Use npm start or Docker Compose.')
+        main(player)
     except (ValueError,OSError,IOError) as e:
         sys.exit('XGame Web: '+repr(e))

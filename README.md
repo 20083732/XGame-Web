@@ -6,11 +6,11 @@ XGame Web runs the supported two-disc XGame release in a browser. The story is i
 
 **You can run the tests without a disc.** Run `npm ci --ignore-scripts` followed by `npm test` at the repository root. See the [synthetic test suite](tests/README.md) and [GitHub automation](#github-automation).
 
-Choose [Docker Compose](#docker-compose) for a single container, or [run locally](#quick-start) with **Python 2.7 or 3.9**. Both paths use the bundled JavaScript by default.
+Use [Docker Compose](#docker-compose) for a single-command launch or [run TypeScript locally](#run-typescript-locally). Both use `start.ts` and compile the browser player in memory.
 
 ## Docker Compose
 
-Install Docker with Compose v2 and start Docker. The container includes Python. You can play without installing Python or Node.js on the host. **Supply your own disc files.** The image and source package contain only the engine and its supporting files.
+Start Docker with Compose v2. The image includes Node.js, TypeScript and Python 3. **Supply your own disc data.** All three folders are mounted read-only from the host.
 
 | Host folder | What to put there |
 |---|---|
@@ -32,29 +32,34 @@ All three folders are mounted read-only. Docker reads the CAB directly, includin
 
 | Setting | When to use it |
 |---|---|
-| `XGAME_MODE=ts` | Include the locked TypeScript compiler and build in memory at startup. Use `js` for the smaller default image. |
 | `XGAME_PORT=19900` | Choose another host port and open `http://127.0.0.1:19900/`. |
 | `XGAME_DATA_DIR`, `XGAME_AUDIO_DIR`, `XGAME_SAVES_DIR` | Point to existing host folders, for example `XGAME_DATA_DIR=/path/to/disc1`. Keep CUE and BIN together in the audio folder. |
 | `XGAME_USER=1000:1000` | Default container UID and GID. For private files on Linux, set these to the file owner's numeric IDs from `id -u` and `id -g`. |
 
-## Quick start
+## Run TypeScript locally
 
-1. **Prepare Disc 1.** If `data/DATA1.CAB` is already present, skip this step. For a fresh copy of the portable package, put one Disc 1 ISO image or the complete `DATA1.CAB` in [data](data/).
-2. **Add music.** Put individual Disc 2 audio tracks or a matching CUE and single BIN in [CD-DA](CD-DA/). If no track is playable, the player displays 静音计时 and continues on a silent clock.
-3. **Launch the player.** On macOS, double-click [启动.command](启动.command). On Windows, run [Start.bat](Start.bat). Press Enter or type `1` for the bundled JavaScript. Type `2` to build from TypeScript at startup. On other systems, run `python3 start.py`.
-4. **Start playing.** Open the [local page](http://127.0.0.1:19898/). If you see 开启声音, click it to enable sound. Choose **New Game** for the story or 片头 for the opening sequence. Keep the terminal open while you play. Press Ctrl+C there to stop the server.
+Install Node.js 22.14+ or 24, npm and Python 2.7 or Python 3 (including 3.9). Place one Disc 1 ISO or the complete `DATA1.CAB` in [data/](data/). For music, put individual Disc 2 tracks or a matching CUE and single BIN in [CD-DA/](CD-DA/). Without playable tracks, the player displays 静音计时 and continues on a silent clock.
+
+Run these commands from the project root. Install dependencies once and whenever the lockfile changes. For subsequent launches use `npm start`.
+
+~~~sh
+npm ci --ignore-scripts
+npm start
+~~~
+
+`start.ts` compiles the player in memory and pipes it to the Python file service. Restart after editing the sources. Open the [local page](http://127.0.0.1:19898/). If you see 开启声音, click it to enable sound. Choose **New Game** for the story or 片头 for the opening sequence. Keep the terminal open while you play. Press Ctrl+C there to stop the server.
 
 The portable package contains the engine, documentation and tests. Supply your own disc data, audio and any existing saves. Local paths are excluded. Use a browser with Canvas 2D, Shift_JIS decoding, Web Audio and native dialog support.
 
 ## Launch options and disc access
 
-The server uses the Python standard library and has been tested with CPython 2.7.18 and 3.9.6. Run these commands from the project directory, substituting your own paths.
+The local service uses the Python standard library. It defaults to `python3` on macOS and Linux and `python` on Windows. Set `PYTHON` to an interpreter name or full path. The examples below use a POSIX shell. In PowerShell, set `$env:PYTHON = "python3.9"` before running `npm start`.
 
 ~~~sh
-python3 start.py --disc "/path/disc1.iso" --cue "/path/disc2.cue" --mode js
-python2 start.py --disc "/path/disc1" --mode js
-python3 start.py --cab "/path/disc1/DATA1.CAB" --mode ts
-python3 start.py --check
+npm start -- --disc "/path/disc1.iso" --cue "/path/disc2.cue"
+PYTHON=python2 npm start -- --disc "/path/disc1"
+PYTHON=python3.9 npm start -- --cab "/path/disc1/DATA1.CAB"
+npm start -- --check
 ~~~
 
 | Option | What it does |
@@ -63,7 +68,6 @@ python3 start.py --check
 | `--cab PATH` | Reads an external CAB in place. Use this option on each launch. Choose either `--cab` or `--disc`. |
 | `--audio DIR` | Changes the folder for individual tracks. The default is `CD-DA/`. |
 | `--cue FILE` | Selects a single-BIN mixed-mode CUE for this session. Overrides the CUE in the local configuration or audio folder. |
-| `--mode js` / `--mode ts` | Uses the bundled JavaScript or compiles TypeScript at startup. |
 | `--port N` / `--no-browser` | Changes the default port of 19898 or suppresses automatic browser launch. |
 | `--check` | Checks the archive and selected build, lists detected track numbers, then exits. |
 
@@ -132,7 +136,7 @@ Earlier Web saves and settings remain readable in the same browser profile on th
 
 ## Build and test
 
-Development and CI use Node.js 22 or 24, npm and the TypeScript compiler pinned in the lockfile. These commands run without a disc. After editing `src/`, run `npm run build` and commit the updated `web/game.js` alongside the source. Playing in JavaScript mode requires no npm installation.
+Development and CI use the locked TypeScript compiler. `npm run build` type-checks the launcher, tests and player and compiles in memory. `npm test` also runs the frontend and Python suites. No media is required.
 
 ~~~sh
 npm ci --ignore-scripts
@@ -143,9 +147,9 @@ The [synthetic tests](tests/README.md) cover archive handling, HTTP, branching, 
 
 ## GitHub automation
 
-[GitHub Actions](.github/workflows/ci.yml) runs on pushes, pull requests and manual dispatch. Python 2.7 and 3.9 run in separate containers with networking disabled and a read-only checkout. Node.js 22 and 24 each check the compiled bundle and run the frontend tests. After these checks pass, the workflow audits the Git index, builds two identical ZIPs, retests an extracted copy in a temporary directory and uploads the ZIP and SHA-256 checksum.
+[GitHub Actions](.github/workflows/ci.yml) runs on pushes, pull requests and manual dispatch. Python 2.7 and 3.9 run in separate containers with networking disabled and a read-only checkout. Node.js 22 and 24 each type-check the source and run the frontend tests. After these checks pass, the workflow audits the Git index, builds two identical ZIPs, retests an extracted copy in a temporary directory and uploads the ZIP and SHA-256 checksum.
 
-Before packaging, the Docker jobs also build both image targets and check the running services with a synthetic ISO and CAB. The workflow keeps the images local to the test runners.
+Before packaging, two Docker jobs run the same image design with synthetic ISO and CAB inputs. They check that the served player matches a fresh TypeScript compilation.
 
 Review staged changes before running these commands locally. Add new public files to the [manifest](tools/public-files.txt). The `audit` command requires a Git repository. The `verify` command also works from an extracted source package. Output goes to `dist/`.
 

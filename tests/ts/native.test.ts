@@ -1,9 +1,9 @@
-const {test} = require('node:test');
-const assert = require('node:assert/strict');
-const {load,bundle} = require('./lab.cjs');
-const exerciseDownloads = require('./exports.cjs');
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {load,bundle} from './lab.ts';
+import exerciseDownloads from './exports.ts';
 
-function sample(api, index) {
+function sample(api: ReturnType<typeof load>, index: number) {
   const bank = api.blank();
   bank.I[0] = 2; bank.I[6] = 3;
   bank.B[100+index] = 1;

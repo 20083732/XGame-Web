@@ -6,11 +6,11 @@ XGame Web 在浏览器中运行受支持的双碟版 XGame 剧本。剧本保留
 
 **只运行测试无需光盘。** 在仓库根目录依次执行 `npm ci --ignore-scripts` 和 `npm test`。详见[人工测试集](tests/README.md)与 [GitHub 自动化](#github-自动化)。
 
-可以使用 [Docker Compose](#docker-compose) 启动单个容器，也可以在本机使用 **Python 2.7 或 3.9** [直接启动](#快速开始)。两种方式默认使用随附的 JavaScript。
+推荐使用 [Docker Compose](#docker-compose) 一条命令启动。也可在本机 [从 TypeScript 启动](#本机运行-typescript)。两者都从 `start.ts` 启动，编译结果只保存在内存中。
 
 ## Docker Compose
 
-安装带 Compose v2 的 Docker 并启动 Docker。容器已包含 Python，宿主机无需另装 Python 或 Node.js。**光盘资源由玩家自备**，镜像和源码包只提供引擎及配套文件。
+安装带 Compose v2 的 Docker 并启动 Docker。镜像包含 Node.js、TypeScript 和 Python 3。**玩家自备光盘数据**，三个目录均从宿主机只读挂载。
 
 | 宿主机目录 | 放入的文件 |
 |---|---|
@@ -32,29 +32,34 @@ docker compose up -d --build --wait
 
 | 配置项 | 用法 |
 |---|---|
-| `XGAME_MODE=ts` | 在镜像中加入锁定版本的 TypeScript 编译器，每次启动时在内存中编译。改回 `js` 使用体积更小的默认镜像。 |
 | `XGAME_PORT=19900` | 修改宿主机端口，改用 `http://127.0.0.1:19900/` 访问。 |
 | `XGAME_DATA_DIR`、`XGAME_AUDIO_DIR`、`XGAME_SAVES_DIR` | 分别指定已有的宿主机目录，例如 `XGAME_DATA_DIR=/path/to/disc1`。CUE 与 BIN 请放在同一音频目录。 |
 | `XGAME_USER=1000:1000` | 默认容器用户和组的数字编号。Linux 上若文件仅限本人读取，可用 `id -u` 和 `id -g` 取得文件所有者的编号并填入。 |
 
-## 快速开始
+## 本机运行 TypeScript
 
-1. **准备第一张盘。** 如果 `data/DATA1.CAB` 已经存在，直接进行下一步。使用便携包时，将一份 Disc 1 的 ISO 镜像或完整的 `DATA1.CAB` 放入 [data](data/)。
-2. **准备音乐。** 将 Disc 2 的分轨音频，或配套的一份 CUE 和单个 BIN 放入 [CD-DA](CD-DA/)。没有音频也可启动，播放器会显示「静音计时」。
-3. **启动服务。** macOS 双击 [启动.command](启动.command)，Windows 运行 [Start.bat](Start.bat)。按回车或输入 `1` 使用随附的 JavaScript，输入 `2` 从 TypeScript 重新构建。其他系统可运行 `python3 start.py`。
-4. **开始播放。** 打开[本机页面](http://127.0.0.1:19898/)。若显示「开启声音」，先点一下。选择 **New Game** 进入剧情，或点下方「片头」观看开场。使用期间保留终端窗口，按 Ctrl+C 关闭服务。
+准备 Node.js 22.14+ 或 24、npm，以及 Python 2.7 或 Python 3（兼容 3.9）。将一份第一张盘的 ISO 或完整的 `DATA1.CAB` 放入 [data/](data/)。音乐可选，将第二张盘的分轨音频或配套的 CUE 和单个 BIN 放入 [CD-DA/](CD-DA/)。没有可用音轨时播放器会显示「静音计时」。
+
+在项目根目录运行以下命令。首次使用或锁文件变化时安装依赖，日常只需 `npm start`。
+
+~~~sh
+npm ci --ignore-scripts
+npm start
+~~~
+
+`start.ts` 在内存中编译播放器，通过管道将结果交给 Python 文件服务。修改源码后重新启动即可。打开[本机页面](http://127.0.0.1:19898/)，若显示「开启声音」，先点一下。选择 **New Game** 进入剧情，或点「片头」观看开场。使用期间保留终端窗口，按 Ctrl+C 关闭服务。
 
 便携包只包含引擎、说明和测试。请自行准备光盘数据和音轨。浏览器应支持 Canvas 2D、Shift_JIS 解码、Web Audio 和原生对话框。
 
 ## 启动方式与光盘读取
 
-服务端只使用 Python 标准库，已测试 CPython 2.7.18 和 3.9.6。以下命令均在项目根目录运行，示例路径请替换为实际路径。
+本机服务仅使用 Python 标准库。默认解释器在 macOS 和 Linux 上是 `python3`，在 Windows 上是 `python`。用环境变量 `PYTHON` 指定解释器名称或完整路径。以下示例使用 POSIX shell。PowerShell 可先执行 `$env:PYTHON = "python3.9"`，再运行 `npm start`。
 
 ~~~sh
-python3 start.py --disc "/path/disc1.iso" --cue "/path/disc2.cue" --mode js
-python2 start.py --disc "/path/disc1" --mode js
-python3 start.py --cab "/path/disc1/DATA1.CAB" --mode ts
-python3 start.py --check
+npm start -- --disc "/path/disc1.iso" --cue "/path/disc2.cue"
+PYTHON=python2 npm start -- --disc "/path/disc1"
+PYTHON=python3.9 npm start -- --cab "/path/disc1/DATA1.CAB"
+npm start -- --check
 ~~~
 
 | 参数 | 用途 |
@@ -63,7 +68,6 @@ python3 start.py --check
 | `--cab PATH` | 直接读取外部 CAB。与 `--disc` 二选一，使用外部文件时每次启动都要指定。 |
 | `--audio DIR` | 指定分轨目录，默认使用 `CD-DA/`。 |
 | `--cue FILE` | 为本次启动指定单 BIN 混合模式 CUE。显式参数优先于本机配置和音频目录。 |
-| `--mode js` / `--mode ts` | 运行预编译代码或在启动时从源文件编译。 |
 | `--port N` / `--no-browser` | 改用其他端口或关闭自动打开浏览器。默认端口为 19898。 |
 | `--check` | 校验归档、检查构建并列出识别的轨号，随后退出。 |
 
@@ -132,7 +136,7 @@ python3 start.py --check
 
 ## 构建与测试
 
-开发和 CI 使用 Node.js 22 或 24、npm 及锁文件固定的 TypeScript。运行下方命令无需光盘。修改 `src/` 后先运行 `npm run build`，把重新生成的 `web/game.js` 与源码一起提交。日常使用 JavaScript 模式无需 npm。
+开发与 CI 使用锁文件固定的 TypeScript。`npm run build` 对启动器、测试和播放器做类型检查并在内存中构建。`npm test` 还会运行前端及 Python 测试。以下命令无需光盘。
 
 ~~~sh
 npm ci --ignore-scripts
@@ -143,9 +147,9 @@ npm test
 
 ## GitHub 自动化
 
-[GitHub Actions](.github/workflows/ci.yml) 在推送、拉取请求和手动触发时执行。Python 2.7 与 3.9 分别在断网、只读挂载的容器中运行测试。Node.js 22 与 24 分别核对编译结果并运行前端测试。各项通过后，工作流会核对 Git 索引、构建两个相同的 ZIP，在临时目录重测解压后的副本，并上传 ZIP 与 SHA-256 校验文件。
+[GitHub Actions](.github/workflows/ci.yml) 在推送、拉取请求和手动触发时执行。Python 2.7 与 3.9 分别在断网、只读挂载的容器中运行测试。Node.js 22 与 24 分别进行类型检查并运行前端测试。各项通过后，工作流会核对 Git 索引、构建两个相同的 ZIP，在临时目录重测解压后的副本，并上传 ZIP 与 SHA-256 校验文件。
 
-打包前，Docker 任务还会构建两种镜像，分别用人工 ISO 和 CAB 启动容器并检查服务。测试镜像仅保留在执行任务的机器上。
+打包前，两个 Docker 任务分别用人工 ISO 和 CAB 启动同一种镜像，并核对服务返回的内容与 TypeScript 编译结果。
 
 本地执行以下命令前，请先审查暂存区。新增公开文件时须同步更新[文件清单](tools/public-files.txt)。`audit` 要求在 Git 仓库中运行。`verify` 也可以在解压后的源码目录运行。输出位于 `dist/`。
 

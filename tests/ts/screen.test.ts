@@ -1,6 +1,6 @@
-const {test} = require('node:test');
-const assert = require('node:assert/strict');
-const {load} = require('./lab.cjs');
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {load} from './lab.ts';
 
 test('a two-row BMP respects BGR order, row padding and bottom-up storage', () => {
   const {bitmap} = load();

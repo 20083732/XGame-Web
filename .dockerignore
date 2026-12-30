@@ -1,14 +1,14 @@
 # Send only engine inputs to the builder, even when the checkout contains media.
 **
-!start.py
+!backend.py
+!start.ts
 !disc.py
 !web/index.html
 !web/style.css
-!web/game.js
 !web/xgame.svg
 !package.json
 !package-lock.json
-!build.cjs
+!tools/player.ts
 !src/app.ts
 !src/audio.ts
 !src/engine.ts

@@ -46,7 +46,7 @@ function decodeWave(bytes:Uint8Array) {
   return {rate,pcm,frames};
 }
 
-interface DiscInfo {mode:string; python:string; tracks:Record<number,string[]>; unnumbered:string[]; saveNames:SaveNames}
+interface DiscInfo {python:string; tracks:Record<number,string[]>; unnumbered:string[]; saveNames:SaveNames}
 // INDEX 01 to the next INDEX 01 in the supplied disc layout. Used only if media is missing.
 const silentLength=[0,0,94.12,90.52,127.6,40.76,46.707,54.92,41.707,94.56,90.413,84.36,
   91.907,91.253,124.493,130.613,131.693,92.933,80.08,6,95.6,115.88,114.88,53.88,

@@ -16,9 +16,9 @@ class PackageTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
         self.listing = self.root/'list.txt'
-        self.listing.write_text('Start.bat\nlist.txt\n', encoding='utf-8')
-        self.script = self.root/'Start.bat'
-        self.script.write_bytes(b'echo example\n')
+        self.listing.write_text('app.ts\nlist.txt\n', encoding='utf-8')
+        self.script = self.root/'app.ts'
+        self.script.write_bytes(b'const sample = 1\n')
         config = patch.multiple(distribute, ROOT=self.root, LIST=self.listing)
         config.start()
         self.addCleanup(config.stop)
@@ -31,14 +31,14 @@ class PackageTests(unittest.TestCase):
             path = self.root/name
             path.parent.mkdir(exist_ok=True)
             path.write_bytes(b'synthetic placeholder')
-        self.script.write_bytes(b'echo example\r\n')
+        self.script.write_bytes(b'const sample = 1\r\n')
         self.assertEqual(first,package())
         with zipfile.ZipFile(io.BytesIO(first)) as z:
-            self.assertEqual(z.namelist(), ['XGame-Web-GitHub/Start.bat','XGame-Web-GitHub/list.txt'])
-            self.assertEqual(z.read('XGame-Web-GitHub/Start.bat'),b'echo example\r\n')
+            self.assertEqual(z.namelist(), ['XGame-Web-GitHub/app.ts','XGame-Web-GitHub/list.txt'])
+            self.assertEqual(z.read('XGame-Web-GitHub/app.ts'),b'const sample = 1\n')
 
     def test_forbid_traversal_private_inputs_and_duplicate_members(self):
-        for entry in ['../leak.txt','/leak.txt','data/hidden.txt','saves/save.sav',
+        for entry in ['script.js','run.cjs','launch.bat','launch.command','../leak.txt','/leak.txt','data/hidden.txt','saves/save.sav',
                       'CD-DA/track.mp3','file.exe','sub\\path.txt','x.txt\nx.txt']:
             self.listing.write_text(entry+'\n',encoding='utf-8')
             with self.subTest(entry=entry), self.assertRaises(ValueError):
@@ -63,7 +63,7 @@ class PackageTests(unittest.TestCase):
         def git(*args):
             subprocess.run(['git',*args], cwd=self.root, check=True)
         git('init','-q')
-        git('add','-f','Start.bat','list.txt')
+        git('add','-f','app.ts','list.txt')
         distribute.audit_index(distribute.manifest())
         (self.root/'extra.sav').write_bytes(b'dummy')
         git('add','-f','extra.sav')

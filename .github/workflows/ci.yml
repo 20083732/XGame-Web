@@ -47,22 +47,22 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm ci --ignore-scripts
-      - run: npm run check:build
-      - run: npm run test:js
+      - run: npm run build
+      - run: npm run test:ts
 
   docker:
-    name: Docker Compose (${{ matrix.mode }})
+    name: Docker Compose (${{ matrix.media }})
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
       matrix:
-        mode: [js, ts]
+        media: [iso, cab]
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Build and exercise one container with synthetic media
-        run: python3 -B tests/docker/smoke.py ${{ matrix.mode }}
+        run: python3 -B tests/docker/smoke.py ${{ matrix.media }}
 
   package:
     name: Verify public files and test packaged source

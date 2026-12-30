@@ -1,6 +1,6 @@
-const {test} = require('node:test');
-const assert = require('node:assert/strict');
-const {load, scenario} = require('./lab.cjs');
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {load, scenario} from './lab.ts';
 
 test('MSHH expands overlapping ring copies and rejects bad framing', () => {
   const {expand} = load();

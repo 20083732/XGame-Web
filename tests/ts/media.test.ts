@@ -1,9 +1,9 @@
-const {test} = require('node:test');
-const assert = require('node:assert/strict');
-const {load} = require('./lab.cjs');
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {load} from './lab.ts';
 
 // One stereo frame or four mono samples, generated directly from numbers.
-function wave(adpcm) {
+function wave(adpcm: boolean) {
   const size = adpcm ? 26 : 16, data = adpcm ? 8 : 4;
   const buf = Buffer.alloc(28+size+data);
   buf.write('RIFF'); buf.writeUInt32LE(buf.length-8,4); buf.write('WAVEfmt ',8);
@@ -27,9 +27,9 @@ test('PCM channels and ADPCM prediction are decoded from handcrafted blocks', ()
   const decoded = decodeWave(wave(false));
   assert.equal(decoded.rate,8000);
   assert.equal(decoded.frames,1);
-  assert.deepEqual(decoded.pcm.map(c=>c[0]),[-1,0.5]);
+  assert.deepEqual(decoded.pcm.map((c: Float32Array)=>c[0]),[-1,0.5]);
   const block = wave(true);
-  assert.deepEqual(Array.from(decodeWave(block).pcm[0],v=>v*32768),[0,32,48,32]);
+  assert.deepEqual(Array.from(decodeWave(block).pcm[0] as Float32Array,v=>v*32768),[0,32,48,32]);
   block[54] = 1;
   assert.throws(() => decodeWave(block));
   assert.throws(() => decodeWave(wave(false).subarray(0,-1)));
@@ -101,18 +101,18 @@ for (const hz of [30,60,120]) {
         api.clock.ms += 185;
       }
     };
-    const send = (op,...a) => player.execute({op, a, at:4, next:12});
+    const send = (op: number,...a: number[]) => player.execute({op, a, at:4, next:12});
     await send(0x109,2,0);
     await send(0x115,0,1);
-    const frames = [];
-    await player.animate(1250,t=>frames.push(t));
+    const frames: number[] = [];
+    await player.animate(1250,(t: number)=>frames.push(t));
     await send(0x115,0,2); // Animation crosses this cue. It must not be cut short.
     await send(0x115,0,3);
     assert.equal(lag,false);
     assert.equal(frames.at(-1),1);
     assert.ok(frames.every((v,i)=>!i || v>frames[i-1]));
     const expected = [1,2.25,3];
-    assert.deepEqual(player.trace.map(row=>row.requested),[1,2,3]);
+    assert.deepEqual(player.trace.map((row: {requested:number})=>row.requested),[1,2,3]);
     for (const [i,row] of player.trace.entries()) {
       assert.equal(row.track,2);
       assert.ok(Math.abs(row.actual-expected[i]) <= 1/hz + 0.001,JSON.stringify(row));

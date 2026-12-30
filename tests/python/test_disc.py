@@ -2,7 +2,7 @@ from __future__ import unicode_literals
 from io import BytesIO, open
 import os
 import disc
-import start
+import backend
 from lab import Lab, cabinet, expect_archive, iso, metadata
 
 
@@ -11,7 +11,7 @@ class DiscTests(Lab):
         data = cabinet()
         path = self.put('disc.Iso', iso(data))
         with expect_archive(data):
-            source = start.disc_source(self.root, container=True)
+            source = backend.disc_source(self.root, container=True)
             self.assertEqual(source, path)
             cab = disc.Cabinet(source)
             self.assertEqual(cab.read('lab.evx'), b'lab-payload')
@@ -22,15 +22,15 @@ class DiscTests(Lab):
             self.assertRaises(ValueError, disc.Cabinet, source)
 
     def test_disc_selection_and_local_import(self):
-        self.assertRaises(ValueError, start.disc_source, self.root, True)
+        self.assertRaises(ValueError, backend.disc_source, self.root, True)
         self.put('one.iso', iso(b'test'))
         with expect_archive(b'test'):
-            self.assertEqual(start.disc_source(self.root), os.path.join(self.root, 'DATA1.CAB'))
+            self.assertEqual(backend.disc_source(self.root), os.path.join(self.root, 'DATA1.CAB'))
         os.unlink(os.path.join(self.root, 'DATA1.CAB'))
         self.put('two.ISO', iso(b'test'))
-        self.assertRaises(ValueError, start.disc_source, self.root, True)
+        self.assertRaises(ValueError, backend.disc_source, self.root, True)
         cab = self.put('data1.cab', b'test')
-        self.assertEqual(start.disc_source(self.root, container=True), cab)
+        self.assertEqual(backend.disc_source(self.root, container=True), cab)
 
     def test_import_disc_from_iso_and_mounted_folder(self):
         data = b'test-only container'
