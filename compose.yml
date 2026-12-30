@@ -1,0 +1,17 @@
+services:
+  xgame:
+    build:
+      context: .
+      target: ${XGAME_MODE:-js}
+    user: "${XGAME_USER:-1000:1000}"
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:${XGAME_PORT:-19898}:19898"
+    volumes:
+      - "${XGAME_DATA_DIR:-./data}:/app/data:ro"
+      - "${XGAME_AUDIO_DIR:-./CD-DA}:/app/CD-DA:ro"
+      - "${XGAME_SAVES_DIR:-./saves}:/app/saves:ro"

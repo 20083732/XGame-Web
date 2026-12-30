@@ -6,7 +6,36 @@ XGame Web runs the supported two-disc XGame release in a browser. The story is i
 
 **You can run the tests without a disc.** Run `npm ci --ignore-scripts` followed by `npm test` at the repository root. See the [synthetic test suite](tests/README.md) and [GitHub automation](#github-automation).
 
-You need **Python 2.7 or 3.9** to play. The default mode uses the bundled JavaScript. Only the TypeScript build requires Node.js and the TypeScript compiler.
+Choose [Docker Compose](#docker-compose) for a single container, or [run locally](#quick-start) with **Python 2.7 or 3.9**. Both paths use the bundled JavaScript by default.
+
+## Docker Compose
+
+Install Docker with Compose v2 and start Docker. The container includes Python. You can play without installing Python or Node.js on the host. **Supply your own disc files.** The image and source package contain only the engine and its supporting files.
+
+| Host folder | What to put there |
+|---|---|
+| [data/](data/) | Required. Place `DATA1.CAB` or one Disc 1 ISO here. The CAB takes priority. |
+| [CD-DA/](CD-DA/) | Optional. Add individual audio tracks or a matching CUE and single BIN. |
+| [saves/](saves/) | Optional. Place existing native `.sav` files here for import. |
+
+Run this command in the directory containing [compose.yml](compose.yml).
+
+~~~sh
+docker compose up -d --build --wait
+~~~
+
+Open [http://127.0.0.1:19898/](http://127.0.0.1:19898/) once the service is healthy. Compose publishes the port on loopback only. Use `docker compose logs xgame` to inspect startup and `docker compose down` to stop. After replacing Disc 1, rerun the command above with `--force-recreate`.
+
+All three folders are mounted read-only. Docker reads the CAB directly, including when it is inside an ISO. No copy or extraction is needed. The [build allowlist](.dockerignore) excludes player files. Browser saves stay in the same browser profile on the same host and port. Exporting a save writes through the browser's file picker or downloads.
+
+**Optional settings.** Put one setting per line in a local `.env` beside `compose.yml`, then rerun the build command.
+
+| Setting | When to use it |
+|---|---|
+| `XGAME_MODE=ts` | Include the locked TypeScript compiler and build in memory at startup. Use `js` for the smaller default image. |
+| `XGAME_PORT=19900` | Choose another host port and open `http://127.0.0.1:19900/`. |
+| `XGAME_DATA_DIR`, `XGAME_AUDIO_DIR`, `XGAME_SAVES_DIR` | Point to existing host folders, for example `XGAME_DATA_DIR=/path/to/disc1`. Keep CUE and BIN together in the audio folder. |
+| `XGAME_USER=1000:1000` | Default container UID and GID. For private files on Linux, set these to the file owner's numeric IDs from `id -u` and `id -g`. |
 
 ## Quick start
 
@@ -115,6 +144,8 @@ The [synthetic tests](tests/README.md) cover archive handling, HTTP, branching, 
 ## GitHub automation
 
 [GitHub Actions](.github/workflows/ci.yml) runs on pushes, pull requests and manual dispatch. Python 2.7 and 3.9 run in separate containers with networking disabled and a read-only checkout. Node.js 22 and 24 each check the compiled bundle and run the frontend tests. After these checks pass, the workflow audits the Git index, builds two identical ZIPs, retests an extracted copy in a temporary directory and uploads the ZIP and SHA-256 checksum.
+
+Before packaging, the Docker jobs also build both image targets and check the running services with a synthetic ISO and CAB. The workflow keeps the images local to the test runners.
 
 Review staged changes before running these commands locally. Add new public files to the [manifest](tools/public-files.txt). The `audit` command requires a Git repository. The `verify` command also works from an extracted source package. Output goes to `dist/`.
 

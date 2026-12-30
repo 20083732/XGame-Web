@@ -1,11 +1,14 @@
+.dockerignore
 .gitattributes
 .github/workflows/ci.yml
 .gitignore
 CD-DA/README.txt
+Dockerfile
 README.md
 Readme_ZH.md
 Start.bat
 build.cjs
+compose.yml
 data/README.txt
 disc.py
 package-lock.json
@@ -18,6 +21,7 @@ src/native.ts
 src/screen.ts
 start.py
 tests/README.md
+tests/docker/smoke.py
 tests/js/engine.test.cjs
 tests/js/exports.cjs
 tests/js/lab.cjs

@@ -6,7 +6,36 @@ XGame Web 在浏览器中运行受支持的双碟版 XGame 剧本。剧本保留
 
 **只运行测试无需光盘。** 在仓库根目录依次执行 `npm ci --ignore-scripts` 和 `npm test`。详见[人工测试集](tests/README.md)与 [GitHub 自动化](#github-自动化)。
 
-运行前请准备 **Python 2.7 或 3.9**。默认使用随附的 JavaScript。只有从 TypeScript 构建时才需要 Node.js 和 TypeScript 编译器。
+可以使用 [Docker Compose](#docker-compose) 启动单个容器，也可以在本机使用 **Python 2.7 或 3.9** [直接启动](#快速开始)。两种方式默认使用随附的 JavaScript。
+
+## Docker Compose
+
+安装带 Compose v2 的 Docker 并启动 Docker。容器已包含 Python，宿主机无需另装 Python 或 Node.js。**光盘资源由玩家自备**，镜像和源码包只提供引擎及配套文件。
+
+| 宿主机目录 | 放入的文件 |
+|---|---|
+| [data/](data/) | 必需。放入完整的 `DATA1.CAB` 或一份第一张盘的 ISO。两者同时存在时优先使用 CAB。 |
+| [CD-DA/](CD-DA/) | 可选。放入分轨音频，或配套的一份 CUE 和单个 BIN。 |
+| [saves/](saves/) | 可选。放入需要导入的原版 `.sav` 文件。 |
+
+在 [compose.yml](compose.yml) 所在目录运行以下命令。
+
+~~~sh
+docker compose up -d --build --wait
+~~~
+
+健康检查通过后，打开 [http://127.0.0.1:19898/](http://127.0.0.1:19898/)。宿主机端口只对本机开放。使用 `docker compose logs xgame` 查看启动日志，使用 `docker compose down` 停止服务。更换第一张盘后，在启动命令末尾加上 `--force-recreate` 重新启动。
+
+三个目录均为只读挂载。容器可以直接读取 ISO 内部的 CAB，无需复制归档或临时解压。构建镜像时，[文件白名单](.dockerignore) 会排除玩家数据。浏览器存档保存在对应浏览器、主机名和端口下。导出的存档由浏览器保存到所选位置或下载目录。
+
+**可选配置**　在 `compose.yml` 旁新建本机使用的 `.env`，每行填写一项，随后重新运行启动命令。
+
+| 配置项 | 用法 |
+|---|---|
+| `XGAME_MODE=ts` | 在镜像中加入锁定版本的 TypeScript 编译器，每次启动时在内存中编译。改回 `js` 使用体积更小的默认镜像。 |
+| `XGAME_PORT=19900` | 修改宿主机端口，改用 `http://127.0.0.1:19900/` 访问。 |
+| `XGAME_DATA_DIR`、`XGAME_AUDIO_DIR`、`XGAME_SAVES_DIR` | 分别指定已有的宿主机目录，例如 `XGAME_DATA_DIR=/path/to/disc1`。CUE 与 BIN 请放在同一音频目录。 |
+| `XGAME_USER=1000:1000` | 默认容器用户和组的数字编号。Linux 上若文件仅限本人读取，可用 `id -u` 和 `id -g` 取得文件所有者的编号并填入。 |
 
 ## 快速开始
 
@@ -115,6 +144,8 @@ npm test
 ## GitHub 自动化
 
 [GitHub Actions](.github/workflows/ci.yml) 在推送、拉取请求和手动触发时执行。Python 2.7 与 3.9 分别在断网、只读挂载的容器中运行测试。Node.js 22 与 24 分别核对编译结果并运行前端测试。各项通过后，工作流会核对 Git 索引、构建两个相同的 ZIP，在临时目录重测解压后的副本，并上传 ZIP 与 SHA-256 校验文件。
+
+打包前，Docker 任务还会构建两种镜像，分别用人工 ISO 和 CAB 启动容器并检查服务。测试镜像仅保留在执行任务的机器上。
 
 本地执行以下命令前，请先审查暂存区。新增公开文件时须同步更新[文件清单](tools/public-files.txt)。`audit` 要求在 Git 仓库中运行。`verify` 也可以在解压后的源码目录运行。输出位于 `dist/`。
 

@@ -39,7 +39,7 @@ def manifest():
             require(parts[1:] == ['README.txt'], 'Runtime data is private')
         suffix = Path(name).suffix
         require(suffix in EXTENSIONS or name in (
-            '.gitattributes', '.gitignore', 'package.json', 'package-lock.json'
+            '.dockerignore', '.gitattributes', '.gitignore', 'Dockerfile', 'package.json', 'package-lock.json'
         ), 'Unexpected file type in public list')
     return names
 

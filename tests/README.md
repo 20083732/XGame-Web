@@ -14,6 +14,7 @@ Every test runs without media. Keep original scripts, tracks, saves and recorded
 | [audio and player](js/media.test.cjs) | 样本解码、格式切换、掉帧和等待 / Sample decoding, failover, missed frames and cue deadlines |
 | [screen](js/screen.test.cjs) | 像素、转场、滚动和换行 / Pixels, transitions, scrolling and line wrapping |
 | [release](release/test_package.py) | 清单、链接、隐私和可复现构建 / Manifest, links, privacy and reproducible output |
+| [Docker Compose](docker/smoke.py) | 单容器健康检查、只读挂载、端口及接口 / Single-container health, read-only mounts, loopback port and HTTP endpoints |
 
 在仓库根目录运行下方命令。只测试 Python 时无需安装 Node.js。运行 `npm test` 会检查 TypeScript 产物，然后运行 JS 和默认 Python 测试。可用 `PYTHON` 选择解释器。
 
@@ -26,6 +27,15 @@ python3.9 -B -m unittest discover -s tests/python -v
 python3 -B -m unittest discover -s tests/release -v
 npm ci --ignore-scripts
 npm test
+~~~
+
+容器测试需要 Docker、Compose v2 和 Python 3.9 以上版本。每次创建独立的 Compose 项目、临时资源目录和随机本机端口。先验证正式镜像会拒绝人工归档，再只读挂载临时校验参数进行服务测试。测试结束后删除容器和测试镜像。
+
+Container tests require Docker, Compose v2 and Python 3.9+. Each run uses a separate Compose project, temporary folders and a random loopback port. The production image must reject synthetic media. A temporary read-only copy of the reader then supplies the fixture size and digest for HTTP checks. The test removes its container and image afterward.
+
+~~~sh
+python3 -B tests/docker/smoke.py js
+python3 -B tests/docker/smoke.py ts
 ~~~
 
 ## 更新用例 · Adding coverage

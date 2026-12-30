@@ -177,16 +177,29 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(server.cab.read(name))
         self.reply(b'Not found','text/plain',404)
 
-def make_server(port, cabinet, folder, cue, mode):
+def make_server(port, cabinet, folder, cue, mode, container=False):
     static = {'/':(read('web/index.html'),'text/html; charset=utf-8'),
               '/style.css':(read('web/style.css'),'text/css; charset=utf-8'),
               '/xgame.svg':(read('web/xgame.svg'),'image/svg+xml'),
               '/game.js':(js(mode),'application/javascript; charset=utf-8')}
-    server = Server(('127.0.0.1',port),Handler)
+    # Docker forwards to the container interface. Compose publishes only on host loopback.
+    server = Server(('0.0.0.0' if container else '127.0.0.1',port),Handler)
     server.cab,server.folder,server.cue,server.mode = cabinet,folder,cue,mode
     server.static = static
     server.tracks,unused = disc.scan(folder,cue)
     return server
+
+def disc_source(folder, container=False):
+    names = [n for n in os.listdir(folder) if os.path.isfile(os.path.join(folder,n))]
+    for name in names:
+        if name.lower() == 'data1.cab':
+            return os.path.join(folder,name)
+    images = [os.path.join(folder,n) for n in names if n.lower().endswith('.iso')]
+    if len(images) != 1:
+        raise ValueError('Place DATA1.CAB or exactly one Disc 1 ISO in data/.')
+    if container:
+        return images[0]
+    return disc.import_disc(images[0], os.path.join(folder,'DATA1.CAB'))
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -196,36 +209,40 @@ def main():
     parser.add_argument('--cue',type=disc.pathstr,help='optional Disc 2 single-BIN CUE')
     parser.add_argument('--audio',type=disc.pathstr,default=disc.AUDIO,help='directory of CD-DA tracks')
     parser.add_argument('--port',type=int,default=19898)
+    parser.add_argument('--container',action='store_true',
+                        help='read mounted data in place, listen on container interfaces and skip browser launch')
     parser.add_argument('--no-browser',action='store_true')
     parser.add_argument('--check',action='store_true',help='verify resources and selected build, then exit')
     args = parser.parse_args()
-    for folder in (disc.DATA,disc.AUDIO,SAVES):
-        if not os.path.isdir(folder):
-            os.makedirs(folder)
     if args.disc and args.cab:
         parser.error('Choose --disc or --cab')
+    if args.container and args.disc:
+        parser.error('Mount Disc 1 in data/ for read-only container access.')
+    if not args.container:
+        for folder in (disc.DATA,disc.AUDIO,SAVES):
+            if not os.path.isdir(folder):
+                os.makedirs(folder)
     if args.disc:
-        disc.import_disc(args.disc)
-    elif not args.cab and not os.path.isfile(disc.CAB):
-        iso = [os.path.join(disc.DATA,n) for n in os.listdir(disc.DATA) if n.lower().endswith('.iso')]
-        if len(iso)==1:
-            disc.import_disc(iso[0])
-        else:
-            parser.error('Supply --disc "Disc1.iso" or place DATA1.CAB in data/.')
-    cabinet = disc.Cabinet(args.cab or disc.CAB)
+        source = disc.import_disc(args.disc)
+    else:
+        source = args.cab or disc_source(disc.DATA, args.container)
+    cabinet = disc.Cabinet(source)
     if not args.cue:
         args.cue = local_cue()
     if args.check:
         print('CAB OK. Readable entries:',len(cabinet.items),'| Build bytes:',len(js(args.mode)))
         print('CD-DA:',sorted(disc.scan(args.audio,args.cue)[0]))
         return
-    server = make_server(args.port, cabinet,args.audio,args.cue,args.mode)
-    url = 'http://127.0.0.1:%d/' % server.server_address[1]
+    server = make_server(args.port, cabinet,args.audio,args.cue,args.mode,args.container)
     print('XGame Web',args.mode.upper(),'| Python',sys.version.split()[0],'| CD-DA',len(server.tracks))
-    print(url,'  Ctrl+C to stop')
+    if args.container:
+        print('Ready on container port',server.server_address[1],'| Use the published loopback port.')
+    else:
+        url = 'http://127.0.0.1:%d/' % server.server_address[1]
+        print(url,'  Ctrl+C to stop')
+        if not args.no_browser:
+            threading.Timer(0.3,webbrowser.open,(url,)).start()
     sys.stdout.flush()
-    if not args.no_browser:
-        threading.Timer(0.3,webbrowser.open,(url,)).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

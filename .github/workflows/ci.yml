@@ -50,9 +50,23 @@ jobs:
       - run: npm run check:build
       - run: npm run test:js
 
+  docker:
+    name: Docker Compose (${{ matrix.mode }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        mode: [js, ts]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build and exercise one container with synthetic media
+        run: python3 -B tests/docker/smoke.py ${{ matrix.mode }}
+
   package:
     name: Verify public files and test packaged source
-    needs: [python, frontend]
+    needs: [python, frontend, docker]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

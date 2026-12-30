@@ -68,12 +68,17 @@ def transfer(f, start, size, output=None):
         size -= len(b)
     checked(h.hexdigest() == DIGEST, 'Unsupported XGame Disc 1 SHA-256')
 
+def archive_extent(f):
+    if f.name.lower().endswith('.iso'):
+        return iso_extent(f)
+    return 0, os.fstat(f.fileno()).st_size
+
 def import_disc(source, target=CAB):
     source = os.path.abspath(pathstr(source))
     if os.path.isdir(source):
         source = local_name(source, 'DATA1.CAB')
     with open(source, 'rb') as f:
-        start, size = iso_extent(f) if source.lower().endswith('.iso') else (0,os.path.getsize(source))
+        start, size = archive_extent(f)
         transfer(f, start, size)
         if not os.path.exists(target):
             # Only the complete, still packed CAB is copied. No member ever touches disk.
@@ -132,8 +137,10 @@ class Cabinet(object):
         self.path = path
         self.items = {}
         with open(path, 'rb') as f:
-            transfer(f, 0, os.path.getsize(path))
-            f.seek(0)
+            # Keep offsets relative to the CAB even when it lives inside a read-only ISO.
+            self.start, size = archive_extent(f)
+            transfer(f, self.start, size)
+            f.seek(self.start)
             buf = f.read(0x1b9c3)
         base = 512 + word(buf,524)
         nd, nf = word(buf,540), word(buf,552)
@@ -163,7 +170,7 @@ class Cabinet(object):
     def _member(self,entry):
         offset,packed,size,flags = entry
         with open(self.path,'rb') as f:
-            f.seek(offset)
+            f.seek(self.start + offset)
             buf = f.read(packed)
         if flags == 4:
             pieces = []
